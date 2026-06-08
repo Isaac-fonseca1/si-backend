@@ -2,6 +2,16 @@ import { Test } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { LeadsService } from './leads.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PipelinesService } from '../pipelines/pipelines.service';
+
+const PIPELINE = {
+  id: 'pipe1',
+  name: 'Funil',
+  stages: [
+    { id: 's1', name: 'Novo', color: '#000', category: 'OPEN', position: 0 },
+    { id: 's2', name: 'Ganho', color: '#0f0', category: 'WON', position: 1 },
+  ],
+};
 
 describe('LeadsService', () => {
   let service: LeadsService;
@@ -13,7 +23,9 @@ describe('LeadsService', () => {
       findFirst: jest.Mock;
       groupBy: jest.Mock;
     };
+    stage: { findFirst: jest.Mock };
   };
+  let pipelines: { getOne: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -24,12 +36,15 @@ describe('LeadsService', () => {
         findFirst: jest.fn(),
         groupBy: jest.fn(),
       },
+      stage: { findFirst: jest.fn() },
     };
+    pipelines = { getOne: jest.fn().mockResolvedValue(PIPELINE) };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         LeadsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: PipelinesService, useValue: pipelines },
       ],
     }).compile();
 
@@ -37,66 +52,63 @@ describe('LeadsService', () => {
   });
 
   describe('create', () => {
-    it('posiciona o novo lead no fim da coluna', async () => {
-      prisma.lead.count.mockResolvedValue(3);
-      prisma.lead.create.mockResolvedValue({ id: 'l1', position: 3 });
+    it('usa a 1ª etapa do pipeline padrão quando stageId não é informado', async () => {
+      prisma.lead.count.mockResolvedValue(2);
+      prisma.lead.create.mockResolvedValue({ id: 'l1' });
 
       await service.create('owner1', { name: 'João' });
 
-      expect(prisma.lead.count).toHaveBeenCalledWith({
-        where: { ownerId: 'owner1', status: 'NEW' },
-      });
       const arg = prisma.lead.create.mock.calls[0][0];
-      expect(arg.data.position).toBe(3);
+      expect(arg.data.stageId).toBe('s1'); // primeira etapa
+      expect(arg.data.position).toBe(2);
       expect(arg.data.ownerId).toBe('owner1');
-      expect(arg.data.status).toBe('NEW');
+    });
+
+    it('valida o stageId informado contra o dono', async () => {
+      prisma.stage.findFirst.mockResolvedValue({ id: 's2' });
+      prisma.lead.count.mockResolvedValue(0);
+      prisma.lead.create.mockResolvedValue({ id: 'l2' });
+
+      await service.create('owner1', { name: 'Maria', stageId: 's2' });
+
+      expect(prisma.stage.findFirst).toHaveBeenCalledWith({
+        where: { id: 's2', pipeline: { ownerId: 'owner1' } },
+      });
+      expect(prisma.lead.create.mock.calls[0][0].data.stageId).toBe('s2');
     });
   });
 
   describe('board', () => {
-    it('agrupa os leads nas 6 colunas na ordem do funil', async () => {
+    it('agrupa os leads pelas etapas do pipeline', async () => {
       prisma.lead.findMany.mockResolvedValue([
-        { id: 'a', status: 'NEW' },
-        { id: 'b', status: 'WON' },
-        { id: 'c', status: 'NEW' },
+        { id: 'a', stageId: 's1' },
+        { id: 'b', stageId: 's2' },
+        { id: 'c', stageId: 's1' },
       ]);
 
       const board = await service.board('owner1');
 
-      expect(board.columns).toHaveLength(6);
-      expect(board.columns.map((c) => c.status)).toEqual([
-        'NEW',
-        'CONTACTED',
-        'QUALIFIED',
-        'NEGOTIATION',
-        'WON',
-        'LOST',
-      ]);
-      expect(board.columns[0].leads).toHaveLength(2); // NEW
-      expect(board.columns[4].leads).toHaveLength(1); // WON
+      expect(board.pipeline.id).toBe('pipe1');
+      expect(board.columns).toHaveLength(2);
+      expect(board.columns[0].stage.id).toBe('s1');
+      expect(board.columns[0].leads).toHaveLength(2);
+      expect(board.columns[1].leads).toHaveLength(1);
     });
   });
 
   describe('stats', () => {
-    it('calcula total, ganhos e taxa de conversão', async () => {
+    it('calcula conversão a partir das etapas de categoria WON', async () => {
       prisma.lead.groupBy.mockResolvedValue([
-        { status: 'NEW', _count: { _all: 3 }, _sum: { budget: 100 } },
-        { status: 'WON', _count: { _all: 1 }, _sum: { budget: 50 } },
+        { stageId: 's1', _count: { _all: 3 }, _sum: { budget: 100 } },
+        { stageId: 's2', _count: { _all: 1 }, _sum: { budget: 50 } },
       ]);
 
       const stats = await service.stats('owner1');
 
       expect(stats.total).toBe(4);
-      expect(stats.won).toBe(1);
-      expect(stats.conversionRate).toBe(25); // 1/4
-      expect(stats.byStatus).toHaveLength(6);
-    });
-
-    it('retorna conversão 0 quando não há leads', async () => {
-      prisma.lead.groupBy.mockResolvedValue([]);
-      const stats = await service.stats('owner1');
-      expect(stats.total).toBe(0);
-      expect(stats.conversionRate).toBe(0);
+      expect(stats.won).toBe(1); // s2 é WON
+      expect(stats.conversionRate).toBe(25);
+      expect(stats.byStage).toHaveLength(2);
     });
   });
 

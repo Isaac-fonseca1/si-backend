@@ -73,7 +73,9 @@ export class ChatService {
       stats,
       leads: leads.slice(0, 50).map((l) => ({
         name: l.name,
-        status: l.status,
+        status: l.stage?.name ?? '',
+        company: l.company ?? null,
+        priority: l.priority,
         source: l.source,
         budget: l.budget ? Number(l.budget) : null,
         property: l.property?.title ?? null,

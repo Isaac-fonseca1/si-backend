@@ -9,7 +9,6 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { LeadStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/current-user.decorator';
@@ -29,20 +28,26 @@ export class LeadsController {
   @Get()
   findAll(
     @CurrentUser() user: AuthUser,
-    @Query('status') status?: LeadStatus,
+    @Query('pipelineId') pipelineId?: string,
   ) {
-    return this.leads.findAll(user.id, status);
+    return this.leads.findAll(user.id, pipelineId);
   }
 
-  /** Board agrupado por coluna — usado direto pelo Kanban. */
+  /** Board agrupado por etapa do pipeline (ou o padrão). */
   @Get('board')
-  board(@CurrentUser() user: AuthUser) {
-    return this.leads.board(user.id);
+  board(
+    @CurrentUser() user: AuthUser,
+    @Query('pipelineId') pipelineId?: string,
+  ) {
+    return this.leads.board(user.id, pipelineId);
   }
 
   @Get('stats')
-  stats(@CurrentUser() user: AuthUser) {
-    return this.leads.stats(user.id);
+  stats(
+    @CurrentUser() user: AuthUser,
+    @Query('pipelineId') pipelineId?: string,
+  ) {
+    return this.leads.stats(user.id, pipelineId);
   }
 
   @Get(':id')
@@ -59,7 +64,7 @@ export class LeadsController {
     return this.leads.update(user.id, id, dto);
   }
 
-  /** Drag-and-drop: muda coluna e posição. */
+  /** Drag-and-drop: muda de etapa e posição. */
   @Patch(':id/move')
   move(
     @CurrentUser() user: AuthUser,

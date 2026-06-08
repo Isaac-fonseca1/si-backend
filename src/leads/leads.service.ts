@@ -1,67 +1,95 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { LeadStatus, Prisma } from '@prisma/client';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PipelinesService } from '../pipelines/pipelines.service';
 import { CreateLeadDto, UpdateLeadDto, MoveLeadDto } from './dto/lead.dto';
 
-/** Ordem das colunas do Kanban (também usada como contrato com o frontend). */
-export const LEAD_STATUSES: LeadStatus[] = [
-  'NEW',
-  'CONTACTED',
-  'QUALIFIED',
-  'NEGOTIATION',
-  'WON',
-  'LOST',
-];
+const leadInclude = { property: true, stage: true };
 
 @Injectable()
 export class LeadsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pipelines: PipelinesService,
+  ) {}
 
-  /** Cria um lead no fim da coluna informada (ou NEW). */
+  /** Valida que a etapa pertence ao usuário; ou resolve a 1ª etapa padrão. */
+  private async resolveStageId(
+    ownerId: string,
+    stageId?: string,
+  ): Promise<string> {
+    if (stageId) {
+      const stage = await this.prisma.stage.findFirst({
+        where: { id: stageId, pipeline: { ownerId } },
+      });
+      if (!stage) throw new BadRequestException('Etapa inválida');
+      return stage.id;
+    }
+    const pipeline = await this.pipelines.getOne(ownerId);
+    const first = pipeline.stages[0];
+    if (!first) throw new BadRequestException('Pipeline sem etapas');
+    return first.id;
+  }
+
   async create(ownerId: string, dto: CreateLeadDto) {
-    const status = dto.status ?? 'NEW';
-    const count = await this.prisma.lead.count({ where: { ownerId, status } });
+    const stageId = await this.resolveStageId(ownerId, dto.stageId);
+    const count = await this.prisma.lead.count({ where: { ownerId, stageId } });
 
     return this.prisma.lead.create({
       data: {
         name: dto.name,
         email: dto.email,
         phone: dto.phone,
-        status,
+        company: dto.company,
         source: dto.source ?? 'WEBSITE',
+        priority: dto.priority ?? 'MEDIUM',
         budget: dto.budget,
         notes: dto.notes,
+        tags: dto.tags ?? [],
+        expectedCloseDate: dto.expectedCloseDate
+          ? new Date(dto.expectedCloseDate)
+          : null,
         propertyId: dto.propertyId,
+        stageId,
         position: count,
         ownerId,
       },
-      include: { property: true },
+      include: leadInclude,
     });
   }
 
-  /** Lista plana (com filtro opcional por status), ordenada para o Kanban. */
-  findAll(ownerId: string, status?: LeadStatus) {
+  /** Lista plana dos leads de um pipeline, ordenada para o Kanban. */
+  findAll(ownerId: string, pipelineId?: string) {
     return this.prisma.lead.findMany({
-      where: { ownerId, ...(status ? { status } : {}) },
-      orderBy: [{ status: 'asc' }, { position: 'asc' }],
-      include: { property: true },
+      where: {
+        ownerId,
+        ...(pipelineId ? { stage: { pipelineId } } : {}),
+      },
+      orderBy: [{ position: 'asc' }],
+      include: leadInclude,
     });
   }
 
-  /** Estrutura agrupada por coluna — formato direto do board Kanban. */
-  async board(ownerId: string) {
-    const leads = await this.findAll(ownerId);
-    const columns = LEAD_STATUSES.map((status) => ({
-      status,
-      leads: leads.filter((l) => l.status === status),
-    }));
-    return { columns };
+  /** Board agrupado por etapa do pipeline selecionado (ou o padrão). */
+  async board(ownerId: string, pipelineId?: string) {
+    const pipeline = await this.pipelines.getOne(ownerId, pipelineId);
+    const leads = await this.findAll(ownerId, pipeline.id);
+    return {
+      pipeline: { id: pipeline.id, name: pipeline.name },
+      columns: pipeline.stages.map((stage) => ({
+        stage,
+        leads: leads.filter((l) => l.stageId === stage.id),
+      })),
+    };
   }
 
   async findOne(ownerId: string, id: string) {
     const lead = await this.prisma.lead.findFirst({
       where: { id, ownerId },
-      include: { property: true },
+      include: leadInclude,
     });
     if (!lead) throw new NotFoundException('Lead não encontrado');
     return lead;
@@ -69,51 +97,57 @@ export class LeadsService {
 
   async update(ownerId: string, id: string, dto: UpdateLeadDto) {
     await this.findOne(ownerId, id);
+    const stageId = dto.stageId
+      ? await this.resolveStageId(ownerId, dto.stageId)
+      : undefined;
+
     return this.prisma.lead.update({
       where: { id },
       data: {
         name: dto.name,
         email: dto.email,
         phone: dto.phone,
-        status: dto.status,
+        company: dto.company,
         source: dto.source,
+        priority: dto.priority,
         budget: dto.budget,
         notes: dto.notes,
+        tags: dto.tags,
+        expectedCloseDate: dto.expectedCloseDate
+          ? new Date(dto.expectedCloseDate)
+          : undefined,
         propertyId: dto.propertyId ?? undefined,
+        stageId,
       },
-      include: { property: true },
+      include: leadInclude,
     });
   }
 
-  /**
-   * Move o lead para outra coluna/posição, reindexando os vizinhos de forma
-   * atômica (transação) para manter a ordem consistente no Kanban.
-   */
+  /** Move o lead para outra etapa/posição, reindexando os vizinhos. */
   async move(ownerId: string, id: string, dto: MoveLeadDto) {
     const lead = await this.findOne(ownerId, id);
-    const { status: toStatus, position: toPos } = dto;
+    const toStageId = await this.resolveStageId(ownerId, dto.stageId);
+    const toPos = dto.position;
 
     return this.prisma.$transaction(async (tx) => {
-      // Abre espaço removendo o lead da coluna de origem.
+      // Fecha o buraco na etapa de origem.
       await tx.lead.updateMany({
         where: {
           ownerId,
-          status: lead.status,
+          stageId: lead.stageId,
           position: { gt: lead.position },
         },
         data: { position: { decrement: 1 } },
       });
-
-      // Empurra os cards da coluna destino a partir da posição alvo.
+      // Abre espaço na etapa de destino.
       await tx.lead.updateMany({
-        where: { ownerId, status: toStatus, position: { gte: toPos } },
+        where: { ownerId, stageId: toStageId, position: { gte: toPos } },
         data: { position: { increment: 1 } },
       });
-
       return tx.lead.update({
         where: { id },
-        data: { status: toStatus, position: toPos },
-        include: { property: true },
+        data: { stageId: toStageId, position: toPos },
+        include: leadInclude,
       });
     });
   }
@@ -125,7 +159,7 @@ export class LeadsService {
       this.prisma.lead.updateMany({
         where: {
           ownerId,
-          status: lead.status,
+          stageId: lead.stageId,
           position: { gt: lead.position },
         },
         data: { position: { decrement: 1 } },
@@ -134,28 +168,34 @@ export class LeadsService {
     return { deleted: true };
   }
 
-  /** Métricas do funil — consumidas pelo dashboard e pelo ChatBot de IA. */
-  async stats(ownerId: string) {
+  /** Métricas do funil por etapa — dashboard e ChatBot de IA. */
+  async stats(ownerId: string, pipelineId?: string) {
+    const pipeline = await this.pipelines.getOne(ownerId, pipelineId);
     const grouped = await this.prisma.lead.groupBy({
-      by: ['status'],
-      where: { ownerId },
+      by: ['stageId'],
+      where: { ownerId, stage: { pipelineId: pipeline.id } },
       _count: { _all: true },
       _sum: { budget: true },
     });
 
-    const byStatus = LEAD_STATUSES.map((status) => {
-      const g = grouped.find((x) => x.status === status);
+    const byStage = pipeline.stages.map((stage) => {
+      const g = grouped.find((x) => x.stageId === stage.id);
       return {
-        status,
+        stageId: stage.id,
+        name: stage.name,
+        color: stage.color,
+        category: stage.category,
         count: g?._count._all ?? 0,
         totalBudget: Number(g?._sum.budget ?? 0),
       };
     });
 
-    const total = byStatus.reduce((acc, s) => acc + s.count, 0);
-    const won = byStatus.find((s) => s.status === 'WON')?.count ?? 0;
+    const total = byStage.reduce((acc, s) => acc + s.count, 0);
+    const won = byStage
+      .filter((s) => s.category === 'WON')
+      .reduce((acc, s) => acc + s.count, 0);
     const conversionRate = total ? Math.round((won / total) * 100) : 0;
 
-    return { total, won, conversionRate, byStatus };
+    return { pipeline: { id: pipeline.id, name: pipeline.name }, total, won, conversionRate, byStage };
   }
 }

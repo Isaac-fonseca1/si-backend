@@ -5,10 +5,13 @@ CREATE SCHEMA IF NOT EXISTS "public";
 CREATE TYPE "Role" AS ENUM ('ADMIN', 'AGENT');
 
 -- CreateEnum
-CREATE TYPE "LeadStatus" AS ENUM ('NEW', 'CONTACTED', 'QUALIFIED', 'NEGOTIATION', 'WON', 'LOST');
+CREATE TYPE "StageCategory" AS ENUM ('OPEN', 'WON', 'LOST');
 
 -- CreateEnum
 CREATE TYPE "LeadSource" AS ENUM ('WEBSITE', 'WHATSAPP', 'REFERRAL', 'SOCIAL', 'PORTAL', 'OTHER');
+
+-- CreateEnum
+CREATE TYPE "Priority" AS ENUM ('LOW', 'MEDIUM', 'HIGH');
 
 -- CreateEnum
 CREATE TYPE "PropertyType" AS ENUM ('APARTMENT', 'HOUSE', 'LAND', 'COMMERCIAL');
@@ -30,16 +33,46 @@ CREATE TABLE "users" (
 );
 
 -- CreateTable
+CREATE TABLE "pipelines" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "isDefault" BOOLEAN NOT NULL DEFAULT false,
+    "ownerId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "pipelines_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "stages" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "color" TEXT NOT NULL DEFAULT '#64748b',
+    "position" INTEGER NOT NULL DEFAULT 0,
+    "category" "StageCategory" NOT NULL DEFAULT 'OPEN',
+    "pipelineId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "stages_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "leads" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "email" TEXT,
     "phone" TEXT,
-    "status" "LeadStatus" NOT NULL DEFAULT 'NEW',
+    "company" TEXT,
     "source" "LeadSource" NOT NULL DEFAULT 'WEBSITE',
+    "priority" "Priority" NOT NULL DEFAULT 'MEDIUM',
     "budget" DECIMAL(12,2),
     "notes" TEXT,
+    "tags" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "expectedCloseDate" TIMESTAMP(3),
     "position" INTEGER NOT NULL DEFAULT 0,
+    "stageId" TEXT NOT NULL,
     "propertyId" TEXT,
     "ownerId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -72,10 +105,22 @@ CREATE TABLE "properties" (
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
 -- CreateIndex
-CREATE INDEX "leads_ownerId_status_idx" ON "leads"("ownerId", "status");
+CREATE INDEX "stages_pipelineId_position_idx" ON "stages"("pipelineId", "position");
+
+-- CreateIndex
+CREATE INDEX "leads_stageId_position_idx" ON "leads"("stageId", "position");
 
 -- CreateIndex
 CREATE INDEX "properties_type_purpose_city_idx" ON "properties"("type", "purpose", "city");
+
+-- AddForeignKey
+ALTER TABLE "pipelines" ADD CONSTRAINT "pipelines_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "stages" ADD CONSTRAINT "stages_pipelineId_fkey" FOREIGN KEY ("pipelineId") REFERENCES "pipelines"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "leads" ADD CONSTRAINT "leads_stageId_fkey" FOREIGN KEY ("stageId") REFERENCES "stages"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "leads" ADD CONSTRAINT "leads_propertyId_fkey" FOREIGN KEY ("propertyId") REFERENCES "properties"("id") ON DELETE SET NULL ON UPDATE CASCADE;

@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
+import { DecimalInterceptor } from './common/decimal.interceptor';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -15,6 +16,9 @@ async function bootstrap() {
     origin: config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000',
     credentials: true,
   });
+
+  // Decimal (budget, price) → number no JSON de resposta
+  app.useGlobalInterceptors(new DecimalInterceptor());
 
   // Validação automática dos DTOs + remoção de campos não declarados
   app.useGlobalPipes(

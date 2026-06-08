@@ -83,12 +83,19 @@ A API sobe em **http://localhost:3001/api**.
 ## 🗄️ Modelo de dados
 
 - **User** — usuário do CRM. Senha sempre armazenada como **hash bcrypt**.
-- **Lead** — cliente/prospect. É o card do Kanban (`status`, `position`, `source`,
-  `budget`, imóvel de interesse).
+- **Pipeline** — funil de vendas. Um usuário pode ter vários (Vendas, Locação…).
+- **Stage** — etapa (coluna do Kanban) dentro de um pipeline. Customizável (nome,
+  cor, ordem) e com **categoria** (`OPEN`/`WON`/`LOST`) que alimenta as métricas.
+- **Lead** — cliente/prospect, ancorado numa `Stage`. Campos: `name`, `email`,
+  `phone`, `company`, `source`, `priority`, `budget`, `tags[]`,
+  `expectedCloseDate`, `notes`, imóvel de interesse, `position`.
 - **Property** — imóvel do portfólio, alvo dos filtros de busca.
 
-Enums: `LeadStatus` (NEW → CONTACTED → QUALIFIED → NEGOTIATION → WON/LOST),
+Enums: `StageCategory` (OPEN/WON/LOST), `Priority` (LOW/MEDIUM/HIGH),
 `LeadSource`, `PropertyType`, `PropertyPurpose`, `Role`.
+
+> As etapas do funil são **dinâmicas** (banco), não um enum fixo — o usuário as
+> gerencia na tela de Configurações.
 
 ---
 
@@ -103,14 +110,26 @@ Todas as rotas (exceto auth) exigem o header `Authorization: Bearer <token>`.
 | POST | `/api/auth/login` | Login (retorna token) |
 | GET | `/api/auth/me` | Usuário autenticado |
 
+### Pipelines & Etapas
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/pipelines` | Lista pipelines do usuário (cria o padrão na 1ª vez) |
+| POST | `/api/pipelines` | Cria pipeline (com etapas padrão) |
+| PATCH | `/api/pipelines/:id` | Renomeia / define como padrão |
+| DELETE | `/api/pipelines/:id` | Exclui (bloqueado se houver leads) |
+| POST | `/api/pipelines/:id/stages` | Adiciona etapa |
+| PATCH | `/api/pipelines/:id/stages/reorder` | Reordena etapas |
+| PATCH | `/api/pipelines/stages/:stageId` | Edita etapa (nome, cor, categoria) |
+| DELETE | `/api/pipelines/stages/:stageId` | Exclui etapa (bloqueado se houver leads) |
+
 ### Leads
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/api/leads/board` | Leads agrupados por coluna (Kanban) |
-| GET | `/api/leads/stats` | Métricas do funil |
-| POST | `/api/leads` | Cria lead |
+| GET | `/api/leads/board?pipelineId=` | Leads agrupados por etapa (Kanban) |
+| GET | `/api/leads/stats?pipelineId=` | Métricas do funil (por categoria de etapa) |
+| POST | `/api/leads` | Cria lead (em uma etapa) |
 | PATCH | `/api/leads/:id` | Atualiza lead |
-| PATCH | `/api/leads/:id/move` | Move/reordena no Kanban |
+| PATCH | `/api/leads/:id/move` | Move entre etapas (`stageId`, `position`) |
 | DELETE | `/api/leads/:id` | Remove lead |
 
 ### Properties

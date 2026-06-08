@@ -12,14 +12,15 @@ datasource db {
 
 /// Usuário do CRM (corretor/operador). Credenciais com hash bcrypt.
 model User {
-  id        String   @id @default(uuid())
+  id        String     @id @default(uuid())
   name      String
-  email     String   @unique
+  email     String     @unique
   password  String // bcrypt hash — nunca exposto na API
-  role      Role     @default(AGENT)
+  role      Role       @default(AGENT)
   leads     Lead[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  pipelines Pipeline[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 
   @@map("users")
 }
@@ -29,14 +30,42 @@ enum Role {
   AGENT
 }
 
-/// Estágios do funil (colunas do Kanban).
-enum LeadStatus {
-  NEW // Novo
-  CONTACTED // Em contato
-  QUALIFIED // Qualificado
-  NEGOTIATION // Em negociação
-  WON // Ganho
-  LOST // Perdido
+/// Funil de vendas. Um usuário pode ter vários (ex.: Vendas, Locação).
+model Pipeline {
+  id        String   @id @default(uuid())
+  name      String
+  isDefault Boolean  @default(false)
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId   String
+  stages    Stage[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("pipelines")
+}
+
+/// Categoria da etapa — define como ela conta nas métricas.
+enum StageCategory {
+  OPEN // em andamento
+  WON // ganho
+  LOST // perdido
+}
+
+/// Etapa (coluna do Kanban) dentro de um pipeline. Customizável.
+model Stage {
+  id         String        @id @default(uuid())
+  name       String
+  color      String        @default("#64748b")
+  position   Int           @default(0)
+  category   StageCategory @default(OPEN)
+  pipeline   Pipeline      @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  pipelineId String
+  leads      Lead[]
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([pipelineId, position])
+  @@map("stages")
 }
 
 enum LeadSource {
@@ -48,25 +77,36 @@ enum LeadSource {
   OTHER
 }
 
-/// Lead = cliente interessado. É o card do Kanban.
-model Lead {
-  id         String     @id @default(uuid())
-  name       String
-  email      String?
-  phone      String?
-  status     LeadStatus @default(NEW)
-  source     LeadSource @default(WEBSITE)
-  budget     Decimal?   @db.Decimal(12, 2)
-  notes      String?
-  position   Int        @default(0) // ordem dentro da coluna do Kanban
-  property   Property?  @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  propertyId String?
-  owner      User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  ownerId    String
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
 
-  @@index([ownerId, status])
+/// Lead = cliente interessado. É o card do Kanban, ancorado numa etapa.
+model Lead {
+  id                String     @id @default(uuid())
+  name              String
+  email             String?
+  phone             String?
+  company           String?
+  source            LeadSource @default(WEBSITE)
+  priority          Priority   @default(MEDIUM)
+  budget            Decimal?   @db.Decimal(12, 2)
+  notes             String?
+  tags              String[]   @default([])
+  expectedCloseDate DateTime?
+  position          Int        @default(0) // ordem dentro da etapa
+  stage             Stage      @relation(fields: [stageId], references: [id])
+  stageId           String
+  property          Property?  @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  propertyId        String?
+  owner             User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId           String
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([stageId, position])
   @@map("leads")
 }
 
