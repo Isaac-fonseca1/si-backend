@@ -8,8 +8,8 @@ const PIPELINE = {
   id: 'pipe1',
   name: 'Funil',
   stages: [
-    { id: 's1', name: 'Novo', color: '#000', category: 'OPEN', position: 0 },
-    { id: 's2', name: 'Ganho', color: '#0f0', category: 'WON', position: 1 },
+    { id: 's1', name: 'Novo', color: '#000', category: 'OPEN', position: 0, probability: 10 },
+    { id: 's2', name: 'Ganho', color: '#0f0', category: 'WON', position: 1, probability: 100 },
   ],
 };
 

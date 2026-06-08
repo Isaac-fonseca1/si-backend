@@ -4,6 +4,9 @@ import {
   IsEnum,
   IsBoolean,
   IsArray,
+  IsInt,
+  Min,
+  Max,
   MaxLength,
   Matches,
 } from 'class-validator';
@@ -13,6 +16,11 @@ export class CreatePipelineDto {
   @IsString()
   @MaxLength(80)
   name: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(280)
+  description?: string;
 }
 
 export class UpdatePipelineDto {
@@ -20,6 +28,11 @@ export class UpdatePipelineDto {
   @IsString()
   @MaxLength(80)
   name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(280)
+  description?: string;
 
   @IsOptional()
   @IsBoolean()
@@ -40,6 +53,18 @@ export class CreateStageDto {
   @IsOptional()
   @IsEnum(StageCategory)
   category?: StageCategory;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  probability?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  rottingDays?: number;
 }
 
 export class UpdateStageDto {
@@ -55,6 +80,18 @@ export class UpdateStageDto {
   @IsOptional()
   @IsEnum(StageCategory)
   category?: StageCategory;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  probability?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  rottingDays?: number;
 }
 
 /** Reordenação das etapas: lista de ids na nova ordem. */

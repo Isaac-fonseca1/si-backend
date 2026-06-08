@@ -4,12 +4,12 @@ import * as bcrypt from 'bcrypt';
 const prisma = new PrismaClient();
 
 const STAGES = [
-  { name: 'Novo', color: '#64748b', category: 'OPEN' as const },
-  { name: 'Em contato', color: '#3b82f6', category: 'OPEN' as const },
-  { name: 'Qualificado', color: '#8b5cf6', category: 'OPEN' as const },
-  { name: 'Negociação', color: '#f59e0b', category: 'OPEN' as const },
-  { name: 'Ganho', color: '#10b981', category: 'WON' as const },
-  { name: 'Perdido', color: '#ef4444', category: 'LOST' as const },
+  { name: 'Novo', color: '#64748b', category: 'OPEN' as const, probability: 10, rottingDays: 7 },
+  { name: 'Em contato', color: '#3b82f6', category: 'OPEN' as const, probability: 25, rottingDays: 7 },
+  { name: 'Qualificado', color: '#8b5cf6', category: 'OPEN' as const, probability: 50, rottingDays: 14 },
+  { name: 'Negociação', color: '#f59e0b', category: 'OPEN' as const, probability: 75, rottingDays: 14 },
+  { name: 'Ganho', color: '#10b981', category: 'WON' as const, probability: 100, rottingDays: null },
+  { name: 'Perdido', color: '#ef4444', category: 'LOST' as const, probability: 0, rottingDays: null },
 ];
 
 async function main() {
@@ -36,6 +36,7 @@ async function main() {
   const pipeline = await prisma.pipeline.create({
     data: {
       name: 'Funil de Vendas',
+      description: 'Funil principal de vendas de imóveis residenciais.',
       isDefault: true,
       ownerId: user.id,
       stages: { create: STAGES.map((s, i) => ({ ...s, position: i })) },
@@ -63,16 +64,16 @@ async function main() {
   const leadsSeed: Array<{
     name: string; email: string; phone: string; company?: string;
     stage: string; source: LeadSource; priority: Priority;
-    budget?: number; tags?: string[]; days?: number;
+    budget?: number; tags?: string[]; days?: number; staleDays?: number;
     notes?: string; propertyIdx?: number;
   }> = [
     { name: 'Ana Paula Souza', email: 'ana@email.com', phone: '41 99999-0001', company: 'Souza Invest', stage: 'Novo', source: 'WEBSITE', priority: 'HIGH', budget: 900000, tags: ['investidor'], days: 30, propertyIdx: 0, notes: 'Veio pelo site, interesse no Batel.' },
     { name: 'Bruno Carvalho', email: 'bruno@email.com', phone: '41 99999-0002', stage: 'Novo', source: 'PORTAL', priority: 'LOW', budget: 400000, propertyIdx: 4 },
-    { name: 'Carla Mendes', email: 'carla@email.com', phone: '41 99999-0003', company: 'Mendes & Cia', stage: 'Em contato', source: 'WHATSAPP', priority: 'MEDIUM', budget: 1200000, tags: ['casa', 'condomínio'], days: 20, propertyIdx: 1, notes: 'Retornar ligação na quinta.' },
+    { name: 'Carla Mendes', email: 'carla@email.com', phone: '41 99999-0003', company: 'Mendes & Cia', stage: 'Em contato', source: 'WHATSAPP', priority: 'MEDIUM', budget: 1200000, tags: ['casa', 'condomínio'], days: 20, staleDays: 12, propertyIdx: 1, notes: 'Retornar ligação na quinta.' },
     { name: 'Diego Lima', email: 'diego@email.com', phone: '41 99999-0004', stage: 'Em contato', source: 'REFERRAL', priority: 'MEDIUM', budget: 2500 },
     { name: 'Eduarda Rocha', email: 'edu@email.com', phone: '41 99999-0005', company: 'Rocha Holding', stage: 'Qualificado', source: 'WEBSITE', priority: 'HIGH', budget: 890000, tags: ['pré-aprovado'], days: 10, propertyIdx: 0, notes: 'Pré-aprovação bancária ok.' },
     { name: 'Felipe Antunes', email: 'felipe@email.com', phone: '41 99999-0006', stage: 'Qualificado', source: 'SOCIAL', priority: 'LOW', budget: 3500, propertyIdx: 3 },
-    { name: 'Gabriela Nunes', email: 'gabi@email.com', phone: '41 99999-0007', company: 'GN Imóveis', stage: 'Negociação', source: 'PORTAL', priority: 'HIGH', budget: 1250000, tags: ['urgente'], days: 5, propertyIdx: 1, notes: 'Proposta enviada, aguardando.' },
+    { name: 'Gabriela Nunes', email: 'gabi@email.com', phone: '41 99999-0007', company: 'GN Imóveis', stage: 'Negociação', source: 'PORTAL', priority: 'HIGH', budget: 1250000, tags: ['urgente'], days: 5, staleDays: 20, propertyIdx: 1, notes: 'Proposta enviada, aguardando.' },
     { name: 'Henrique Dias', email: 'henrique@email.com', phone: '41 99999-0008', stage: 'Ganho', source: 'REFERRAL', priority: 'MEDIUM', budget: 2200, propertyIdx: 2, notes: 'Contrato assinado!' },
     { name: 'Isabela Freitas', email: 'isa@email.com', phone: '41 99999-0009', stage: 'Perdido', source: 'WEBSITE', priority: 'LOW', budget: 380000, notes: 'Comprou com a concorrência.' },
   ];
@@ -90,6 +91,9 @@ async function main() {
         expectedCloseDate: l.days
           ? new Date(Date.now() + l.days * 86400000)
           : null,
+        stageChangedAt: l.staleDays
+          ? new Date(Date.now() - l.staleDays * 86400000)
+          : new Date(),
         position, ownerId: user.id, stageId,
         propertyId: l.propertyIdx !== undefined ? properties[l.propertyIdx].id : null,
       },

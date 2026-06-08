@@ -32,14 +32,15 @@ enum Role {
 
 /// Funil de vendas. Um usuário pode ter vários (ex.: Vendas, Locação).
 model Pipeline {
-  id        String   @id @default(uuid())
-  name      String
-  isDefault Boolean  @default(false)
-  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  ownerId   String
-  stages    Stage[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  isDefault   Boolean  @default(false)
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId     String
+  stages      Stage[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@map("pipelines")
 }
@@ -53,16 +54,18 @@ enum StageCategory {
 
 /// Etapa (coluna do Kanban) dentro de um pipeline. Customizável.
 model Stage {
-  id         String        @id @default(uuid())
-  name       String
-  color      String        @default("#64748b")
-  position   Int           @default(0)
-  category   StageCategory @default(OPEN)
-  pipeline   Pipeline      @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
-  pipelineId String
-  leads      Lead[]
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  id          String        @id @default(uuid())
+  name        String
+  color       String        @default("#64748b")
+  position    Int           @default(0)
+  category    StageCategory @default(OPEN)
+  probability Int           @default(0) // % de chance de ganhar (0-100)
+  rottingDays Int? // dias até um lead "esfriar" nesta etapa
+  pipeline    Pipeline      @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  pipelineId  String
+  leads       Lead[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
 
   @@index([pipelineId, position])
   @@map("stages")
@@ -97,6 +100,7 @@ model Lead {
   tags              String[]   @default([])
   expectedCloseDate DateTime?
   position          Int        @default(0) // ordem dentro da etapa
+  stageChangedAt    DateTime   @default(now()) // entrada na etapa atual (rotting)
   stage             Stage      @relation(fields: [stageId], references: [id])
   stageId           String
   property          Property?  @relation(fields: [propertyId], references: [id], onDelete: SetNull)

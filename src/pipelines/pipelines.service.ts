@@ -68,6 +68,7 @@ export class PipelinesService {
     return this.prisma.pipeline.create({
       data: {
         name: dto.name,
+        description: dto.description,
         ownerId,
         stages: {
           create: DEFAULT_STAGES.map((s, i) => ({ ...s, position: i })),
@@ -88,7 +89,11 @@ export class PipelinesService {
     }
     return this.prisma.pipeline.update({
       where: { id },
-      data: { name: dto.name, isDefault: dto.isDefault },
+      data: {
+        name: dto.name,
+        description: dto.description,
+        isDefault: dto.isDefault,
+      },
       include: pipelineInclude,
     });
   }
@@ -123,6 +128,8 @@ export class PipelinesService {
         name: dto.name,
         color: dto.color ?? '#64748b',
         category: dto.category ?? 'OPEN',
+        probability: dto.probability ?? 50,
+        rottingDays: dto.rottingDays ?? null,
         position: count,
         pipelineId,
       },
@@ -133,7 +140,13 @@ export class PipelinesService {
     await this.assertStageOwned(ownerId, stageId);
     return this.prisma.stage.update({
       where: { id: stageId },
-      data: { name: dto.name, color: dto.color, category: dto.category },
+      data: {
+        name: dto.name,
+        color: dto.color,
+        category: dto.category,
+        probability: dto.probability,
+        rottingDays: dto.rottingDays,
+      },
     });
   }
 

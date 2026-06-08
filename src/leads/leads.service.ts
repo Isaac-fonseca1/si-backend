@@ -16,6 +16,24 @@ export class LeadsService {
     private readonly pipelines: PipelinesService,
   ) {}
 
+  /** Acrescenta campos derivados de "rotting" (dias parado + flag). */
+  private decorate<
+    T extends {
+      stageChangedAt: Date;
+      stage?: { rottingDays: number | null } | null;
+    },
+  >(lead: T) {
+    const daysInStage = Math.floor(
+      (Date.now() - new Date(lead.stageChangedAt).getTime()) / 86_400_000,
+    );
+    const rottingDays = lead.stage?.rottingDays ?? null;
+    return {
+      ...lead,
+      daysInStage,
+      isRotting: rottingDays != null && rottingDays > 0 && daysInStage > rottingDays,
+    };
+  }
+
   /** Valida que a etapa pertence ao usuário; ou resolve a 1ª etapa padrão. */
   private async resolveStageId(
     ownerId: string,
@@ -38,7 +56,7 @@ export class LeadsService {
     const stageId = await this.resolveStageId(ownerId, dto.stageId);
     const count = await this.prisma.lead.count({ where: { ownerId, stageId } });
 
-    return this.prisma.lead.create({
+    const lead = await this.prisma.lead.create({
       data: {
         name: dto.name,
         email: dto.email,
@@ -59,11 +77,12 @@ export class LeadsService {
       },
       include: leadInclude,
     });
+    return this.decorate(lead);
   }
 
   /** Lista plana dos leads de um pipeline, ordenada para o Kanban. */
-  findAll(ownerId: string, pipelineId?: string) {
-    return this.prisma.lead.findMany({
+  async findAll(ownerId: string, pipelineId?: string) {
+    const leads = await this.prisma.lead.findMany({
       where: {
         ownerId,
         ...(pipelineId ? { stage: { pipelineId } } : {}),
@@ -71,6 +90,7 @@ export class LeadsService {
       orderBy: [{ position: 'asc' }],
       include: leadInclude,
     });
+    return leads.map((l) => this.decorate(l));
   }
 
   /** Board agrupado por etapa do pipeline selecionado (ou o padrão). */
@@ -92,7 +112,7 @@ export class LeadsService {
       include: leadInclude,
     });
     if (!lead) throw new NotFoundException('Lead não encontrado');
-    return lead;
+    return this.decorate(lead);
   }
 
   async update(ownerId: string, id: string, dto: UpdateLeadDto) {
@@ -101,7 +121,7 @@ export class LeadsService {
       ? await this.resolveStageId(ownerId, dto.stageId)
       : undefined;
 
-    return this.prisma.lead.update({
+    const lead = await this.prisma.lead.update({
       where: { id },
       data: {
         name: dto.name,
@@ -121,6 +141,7 @@ export class LeadsService {
       },
       include: leadInclude,
     });
+    return this.decorate(lead);
   }
 
   /** Move o lead para outra etapa/posição, reindexando os vizinhos. */
@@ -144,11 +165,19 @@ export class LeadsService {
         where: { ownerId, stageId: toStageId, position: { gte: toPos } },
         data: { position: { increment: 1 } },
       });
-      return tx.lead.update({
+      const moved = await tx.lead.update({
         where: { id },
-        data: { stageId: toStageId, position: toPos },
+        data: {
+          stageId: toStageId,
+          position: toPos,
+          // reinicia o "rotting" só quando troca de etapa
+          ...(toStageId !== lead.stageId
+            ? { stageChangedAt: new Date() }
+            : {}),
+        },
         include: leadInclude,
       });
+      return this.decorate(moved);
     });
   }
 
@@ -185,6 +214,7 @@ export class LeadsService {
         name: stage.name,
         color: stage.color,
         category: stage.category,
+        probability: stage.probability,
         count: g?._count._all ?? 0,
         totalBudget: Number(g?._sum.budget ?? 0),
       };
@@ -196,6 +226,18 @@ export class LeadsService {
       .reduce((acc, s) => acc + s.count, 0);
     const conversionRate = total ? Math.round((won / total) * 100) : 0;
 
-    return { pipeline: { id: pipeline.id, name: pipeline.name }, total, won, conversionRate, byStage };
+    // Previsão ponderada: Σ (orçamento da etapa × probabilidade)
+    const weightedValue = Math.round(
+      byStage.reduce((acc, s) => acc + s.totalBudget * (s.probability / 100), 0),
+    );
+
+    return {
+      pipeline: { id: pipeline.id, name: pipeline.name },
+      total,
+      won,
+      conversionRate,
+      weightedValue,
+      byStage,
+    };
   }
 }
