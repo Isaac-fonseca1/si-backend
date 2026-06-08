@@ -90,7 +90,31 @@ export class LeadsService {
       orderBy: [{ position: 'asc' }],
       include: leadInclude,
     });
-    return leads.map((l) => this.decorate(l));
+    if (!leads.length) return [];
+
+    // Contagem de tarefas pendentes/atrasadas por lead (1 query cada).
+    const leadIds = leads.map((l) => l.id);
+    const now = new Date();
+    const [open, overdue] = await Promise.all([
+      this.prisma.activity.groupBy({
+        by: ['leadId'],
+        where: { leadId: { in: leadIds }, done: false },
+        _count: { _all: true },
+      }),
+      this.prisma.activity.groupBy({
+        by: ['leadId'],
+        where: { leadId: { in: leadIds }, done: false, dueAt: { lt: now } },
+        _count: { _all: true },
+      }),
+    ]);
+    const openMap = new Map(open.map((o) => [o.leadId, o._count._all]));
+    const overdueMap = new Map(overdue.map((o) => [o.leadId, o._count._all]));
+
+    return leads.map((l) => ({
+      ...this.decorate(l),
+      openTasks: openMap.get(l.id) ?? 0,
+      overdueTasks: overdueMap.get(l.id) ?? 0,
+    }));
   }
 
   /** Board agrupado por etapa do pipeline selecionado (ou o padrão). */

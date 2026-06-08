@@ -24,6 +24,7 @@ describe('LeadsService', () => {
       groupBy: jest.Mock;
     };
     stage: { findFirst: jest.Mock };
+    activity: { groupBy: jest.Mock };
   };
   let pipelines: { getOne: jest.Mock };
 
@@ -37,6 +38,7 @@ describe('LeadsService', () => {
         groupBy: jest.fn(),
       },
       stage: { findFirst: jest.fn() },
+      activity: { groupBy: jest.fn().mockResolvedValue([]) },
     };
     pipelines = { getOne: jest.fn().mockResolvedValue(PIPELINE) };
 

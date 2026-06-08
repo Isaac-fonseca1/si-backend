@@ -79,11 +79,12 @@ async function main() {
   ];
 
   const posByStage: Record<string, number> = {};
+  const leadByName: Record<string, string> = {};
   for (const l of leadsSeed) {
     const stageId = stageByName[l.stage];
     const position = posByStage[l.stage] ?? 0;
     posByStage[l.stage] = position + 1;
-    await prisma.lead.create({
+    const created = await prisma.lead.create({
       data: {
         name: l.name, email: l.email, phone: l.phone, company: l.company,
         source: l.source, priority: l.priority, budget: l.budget,
@@ -98,8 +99,29 @@ async function main() {
         propertyId: l.propertyIdx !== undefined ? properties[l.propertyIdx].id : null,
       },
     });
+    leadByName[l.name] = created.id;
   }
   console.log(`✓ ${leadsSeed.length} leads distribuídos no funil`);
+
+  // ── Atividades / tarefas ────────────────────────────────────────
+  const h = (n: number) => new Date(Date.now() + n * 3600000);
+  const activities = [
+    { lead: 'Gabriela Nunes', type: 'CALL' as const, title: 'Ligar para fechar a proposta', dueAt: h(-48) }, // atrasada
+    { lead: 'Eduarda Rocha', type: 'MEETING' as const, title: 'Reunião de alinhamento', dueAt: h(3) }, // hoje
+    { lead: 'Carla Mendes', type: 'VISIT' as const, title: 'Agendar visita ao imóvel', dueAt: h(48) }, // futura
+    { lead: 'Ana Paula Souza', type: 'EMAIL' as const, title: 'Enviar opções de financiamento', dueAt: h(24) },
+    { lead: 'Henrique Dias', type: 'TASK' as const, title: 'Coletar documentação do contrato', dueAt: h(-72), done: true },
+  ];
+  for (const a of activities) {
+    await prisma.activity.create({
+      data: {
+        type: a.type, title: a.title, dueAt: a.dueAt,
+        done: a.done ?? false, doneAt: a.done ? new Date() : null,
+        leadId: leadByName[a.lead], ownerId: user.id,
+      },
+    });
+  }
+  console.log(`✓ ${activities.length} atividades criadas`);
   console.log('\n🌱 Seed concluído. Login: demo@si.com / 123456');
 }
 

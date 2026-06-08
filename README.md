@@ -88,7 +88,9 @@ A API sobe em **http://localhost:3001/api**.
   cor, ordem) e com **categoria** (`OPEN`/`WON`/`LOST`) que alimenta as métricas.
 - **Lead** — cliente/prospect, ancorado numa `Stage`. Campos: `name`, `email`,
   `phone`, `company`, `source`, `priority`, `budget`, `tags[]`,
-  `expectedCloseDate`, `notes`, imóvel de interesse, `position`.
+  `expectedCloseDate`, `notes`, imóvel de interesse, `position`, `stageChangedAt`.
+- **Activity** — tarefa/follow-up ligado a um negócio (`type`, `title`, `dueAt`,
+  `done`). Alimenta a agenda e os contadores de tarefa no card.
 - **Property** — imóvel do portfólio, alvo dos filtros de busca.
 
 Enums: `StageCategory` (OPEN/WON/LOST), `Priority` (LOW/MEDIUM/HIGH),
@@ -131,6 +133,16 @@ Todas as rotas (exceto auth) exigem o header `Authorization: Bearer <token>`.
 | PATCH | `/api/leads/:id` | Atualiza lead |
 | PATCH | `/api/leads/:id/move` | Move entre etapas (`stageId`, `position`) |
 | DELETE | `/api/leads/:id` | Remove lead |
+
+### Activities (Atividades & Tarefas)
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/activities?leadId=` | Timeline de um negócio |
+| GET | `/api/activities?scope=today\|overdue\|upcoming\|open\|done` | Agenda por prazo |
+| POST | `/api/activities` | Cria atividade (ligação, e-mail, reunião, visita, tarefa) |
+| PATCH | `/api/activities/:id` | Atualiza |
+| PATCH | `/api/activities/:id/toggle` | Conclui/reabre |
+| DELETE | `/api/activities/:id` | Remove |
 
 ### Properties
 | Método | Rota | Descrição |

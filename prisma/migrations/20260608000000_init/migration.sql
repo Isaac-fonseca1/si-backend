@@ -14,6 +14,9 @@ CREATE TYPE "LeadSource" AS ENUM ('WEBSITE', 'WHATSAPP', 'REFERRAL', 'SOCIAL', '
 CREATE TYPE "Priority" AS ENUM ('LOW', 'MEDIUM', 'HIGH');
 
 -- CreateEnum
+CREATE TYPE "ActivityType" AS ENUM ('CALL', 'EMAIL', 'MEETING', 'VISIT', 'TASK');
+
+-- CreateEnum
 CREATE TYPE "PropertyType" AS ENUM ('APARTMENT', 'HOUSE', 'LAND', 'COMMERCIAL');
 
 -- CreateEnum
@@ -86,6 +89,23 @@ CREATE TABLE "leads" (
 );
 
 -- CreateTable
+CREATE TABLE "activities" (
+    "id" TEXT NOT NULL,
+    "type" "ActivityType" NOT NULL DEFAULT 'TASK',
+    "title" TEXT NOT NULL,
+    "notes" TEXT,
+    "dueAt" TIMESTAMP(3),
+    "done" BOOLEAN NOT NULL DEFAULT false,
+    "doneAt" TIMESTAMP(3),
+    "leadId" TEXT NOT NULL,
+    "ownerId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "activities_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "properties" (
     "id" TEXT NOT NULL,
     "title" TEXT NOT NULL,
@@ -115,6 +135,12 @@ CREATE INDEX "stages_pipelineId_position_idx" ON "stages"("pipelineId", "positio
 CREATE INDEX "leads_stageId_position_idx" ON "leads"("stageId", "position");
 
 -- CreateIndex
+CREATE INDEX "activities_ownerId_done_dueAt_idx" ON "activities"("ownerId", "done", "dueAt");
+
+-- CreateIndex
+CREATE INDEX "activities_leadId_idx" ON "activities"("leadId");
+
+-- CreateIndex
 CREATE INDEX "properties_type_purpose_city_idx" ON "properties"("type", "purpose", "city");
 
 -- AddForeignKey
@@ -131,4 +157,10 @@ ALTER TABLE "leads" ADD CONSTRAINT "leads_propertyId_fkey" FOREIGN KEY ("propert
 
 -- AddForeignKey
 ALTER TABLE "leads" ADD CONSTRAINT "leads_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "activities" ADD CONSTRAINT "activities_leadId_fkey" FOREIGN KEY ("leadId") REFERENCES "leads"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "activities" ADD CONSTRAINT "activities_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

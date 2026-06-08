@@ -5,6 +5,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { PipelinesModule } from './pipelines/pipelines.module';
 import { LeadsModule } from './leads/leads.module';
+import { ActivitiesModule } from './activities/activities.module';
 import { PropertiesModule } from './properties/properties.module';
 import { ChatModule } from './chat/chat.module';
 
@@ -15,6 +16,7 @@ import { ChatModule } from './chat/chat.module';
     AuthModule,
     PipelinesModule,
     LeadsModule,
+    ActivitiesModule,
     PropertiesModule,
     ChatModule,
   ],
