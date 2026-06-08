@@ -1,0 +1,181 @@
+# SI · Backend (API REST)
+
+API REST do CRM imobiliário da **SI - Soluções Imobiliárias**. Responsável por
+autenticação, regras de negócio (leads e imóveis) e pela comunicação com o
+microsserviço de IA.
+
+Parte de um sistema de 3 serviços:
+
+| Serviço | Repositório | Stack |
+|---|---|---|
+| **Backend (este)** | `si-backend` | NestJS + Prisma + PostgreSQL |
+| Frontend | `si-frontend` | Next.js |
+| Microsserviço de IA | `si-ai-service` | FastAPI + Groq |
+
+---
+
+## 🧰 Tecnologias e versões
+
+- **Node.js** 20+ (recomendado 22)
+- **NestJS** 11
+- **Prisma** 6 (ORM)
+- **PostgreSQL** 16
+- **Passport JWT** + **bcrypt** (autenticação)
+- **class-validator / class-transformer** (validação de DTOs)
+- **TypeScript** 5
+
+## 📦 Requisitos
+
+- Node.js 20+ e npm 9+
+- Uma instância de PostgreSQL acessível (local ou via Docker)
+- (Opcional) Docker + Docker Compose para subir tudo de uma vez
+
+---
+
+## ▶️ Como executar localmente
+
+### Opção A — Docker Compose (recomendado)
+
+Sobe banco + backend + IA + frontend juntos. Veja o
+[passo a passo de orquestração](#-rodando-os-3-serviços-juntos) no fim deste
+arquivo.
+
+### Opção B — Manual (apenas o backend)
+
+```bash
+# 1. Instale as dependências
+npm install
+
+# 2. Configure as variáveis de ambiente
+cp .env.example .env
+#   ajuste DATABASE_URL para o seu PostgreSQL
+
+# 3. Aplique o schema no banco e gere o client
+npx prisma migrate deploy   # ou: npx prisma migrate dev
+npx prisma generate
+
+# 4. (Opcional) Popule dados de demonstração
+npm run db:seed
+
+# 5. Suba a API em modo dev
+npm run start:dev
+```
+
+A API sobe em **http://localhost:3001/api**.
+
+> 💡 Precisa de um Postgres rápido? `docker run --name si-db -e POSTGRES_USER=si -e POSTGRES_PASSWORD=si_password -e POSTGRES_DB=si_imoveis -p 5432:5432 -d postgres:16-alpine`
+
+---
+
+## 🔐 Variáveis de ambiente
+
+| Variável | Descrição | Exemplo |
+|---|---|---|
+| `DATABASE_URL` | String de conexão do PostgreSQL | `postgresql://si:si_password@localhost:5432/si_imoveis?schema=public` |
+| `JWT_SECRET` | Segredo para assinar os tokens JWT | `troque-por-um-segredo-forte` |
+| `JWT_EXPIRES_IN` | Validade do token | `7d` |
+| `PORT` | Porta da API | `3001` |
+| `AI_SERVICE_URL` | URL do microsserviço de IA | `http://localhost:8000` |
+| `FRONTEND_URL` | Origem liberada no CORS | `http://localhost:3000` |
+
+---
+
+## 🗄️ Modelo de dados
+
+- **User** — usuário do CRM. Senha sempre armazenada como **hash bcrypt**.
+- **Lead** — cliente/prospect. É o card do Kanban (`status`, `position`, `source`,
+  `budget`, imóvel de interesse).
+- **Property** — imóvel do portfólio, alvo dos filtros de busca.
+
+Enums: `LeadStatus` (NEW → CONTACTED → QUALIFIED → NEGOTIATION → WON/LOST),
+`LeadSource`, `PropertyType`, `PropertyPurpose`, `Role`.
+
+---
+
+## 🌐 Endpoints principais
+
+Todas as rotas (exceto auth) exigem o header `Authorization: Bearer <token>`.
+
+### Auth
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/auth/register` | Cadastro (retorna token) |
+| POST | `/api/auth/login` | Login (retorna token) |
+| GET | `/api/auth/me` | Usuário autenticado |
+
+### Leads
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/leads/board` | Leads agrupados por coluna (Kanban) |
+| GET | `/api/leads/stats` | Métricas do funil |
+| POST | `/api/leads` | Cria lead |
+| PATCH | `/api/leads/:id` | Atualiza lead |
+| PATCH | `/api/leads/:id/move` | Move/reordena no Kanban |
+| DELETE | `/api/leads/:id` | Remove lead |
+
+### Properties
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/properties` | Lista com filtros (`type`, `purpose`, `city`, `minPrice`, `maxPrice`, `bedrooms`, `q`) |
+| POST | `/api/properties` | Cria imóvel |
+
+### Chat (IA)
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/chat` | Encaminha a mensagem ao microsserviço de IA, **injetando o contexto** de leads/imóveis do usuário |
+
+---
+
+## 🔗 Integração entre os serviços
+
+```
+Frontend (Next.js :3000)
+        │  Bearer JWT
+        ▼
+Backend (NestJS :3001)  ──Prisma──►  PostgreSQL :5432
+        │
+        │  POST /chat { message, history, context }
+        ▼
+Microsserviço de IA (FastAPI :8000)  ──►  Groq (Llama 3)
+```
+
+No fluxo do ChatBot, o **backend** monta um snapshot do CRM do usuário (estatísticas
+do funil, leads e imóveis) e envia ao serviço de IA, que responde fundamentado
+nesses dados. Assim o assistente "conhece" os leads reais do corretor.
+
+---
+
+## 🐳 Rodando os 3 serviços juntos
+
+Clone os três repositórios na **mesma pasta**, com estes nomes:
+
+```
+si-case/
+├── backend/       # este repositório
+├── frontend/
+└── ai-service/
+```
+
+Na raiz, use o `docker-compose.yml` (incluído neste repositório) e rode:
+
+```bash
+cp .env.example .env     # opcional: defina GROQ_API_KEY para IA generativa
+docker compose up --build
+```
+
+Serviços expostos: frontend **:3000**, backend **:3001**, IA **:8000**,
+PostgreSQL **:5432**. O backend aplica as migrations e o seed automaticamente.
+
+**Login de demonstração:** `demo@si.com` / `123456`
+
+---
+
+## 🧪 Scripts úteis
+
+```bash
+npm run start:dev       # API com hot-reload
+npm run build           # compila para dist/
+npm run db:seed         # popula dados de demonstração
+npm run prisma:migrate  # cria/aplica migrations (dev)
+npm run db:reset        # reseta o banco e re-semeia
+```

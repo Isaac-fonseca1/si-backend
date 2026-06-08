@@ -1,0 +1,23 @@
+# Dependências
+node_modules
+
+# Build
+/dist
+*.tsbuildinfo
+
+# Variáveis de ambiente (mantém apenas os *.example)
+.env
+!.env.example
+!.env.docker.example
+
+# Prisma client gerado
+/generated/prisma
+
+# Logs / cobertura
+*.log
+/coverage
+
+# SO / IDE
+.DS_Store
+.idea
+.vscode

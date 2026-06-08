@@ -1,0 +1,67 @@
+# SI - Soluções Imobiliárias · stack completa
+# Sobe banco + 3 microsserviços com um único `docker compose up`.
+#
+# Pré-requisito: os 3 repositórios clonados na mesma pasta, com estes nomes:
+#   si-case/
+#   ├── backend/      (este repositório — rode o compose a partir daqui)
+#   ├── frontend/
+#   └── ai-service/
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: si-db
+    environment:
+      POSTGRES_USER: si
+      POSTGRES_PASSWORD: si_password
+      POSTGRES_DB: si_imoveis
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U si -d si_imoveis"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    container_name: si-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://si:si_password@db:5432/si_imoveis?schema=public
+      JWT_SECRET: ${JWT_SECRET:-dev-super-secret-change-me}
+      JWT_EXPIRES_IN: 7d
+      PORT: 3001
+      AI_SERVICE_URL: http://ai-service:8000
+      FRONTEND_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+
+  ai-service:
+    build: ../ai-service
+    container_name: si-ai
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001
+      PORT: 8000
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3001/api
+    container_name: si-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  db_data:
