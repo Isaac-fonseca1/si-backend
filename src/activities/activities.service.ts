@@ -123,6 +123,16 @@ export class ActivitiesService {
       where: { id },
       data: { done, doneAt: done ? new Date() : null },
     });
+    if (done) {
+      await this.prisma.leadEvent.create({
+        data: {
+          leadId: activity.leadId,
+          actorId: ownerId,
+          type: 'ACTIVITY_DONE',
+          message: `Concluiu: ${activity.title}`,
+        },
+      });
+    }
     return this.decorate(updated);
   }
 

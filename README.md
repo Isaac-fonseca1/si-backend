@@ -133,6 +133,14 @@ Todas as rotas (exceto auth) exigem o header `Authorization: Bearer <token>`.
 | PATCH | `/api/leads/:id` | Atualiza lead |
 | PATCH | `/api/leads/:id/move` | Move entre etapas (`stageId`, `position`) |
 | DELETE | `/api/leads/:id` | Remove lead |
+| GET | `/api/leads/:id/events` | Histórico (audit log) do negócio |
+| GET | `/api/leads/:id/recommendations` | Imóveis recomendados pelo orçamento |
+
+### Users (Equipe)
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/users` | Lista os membros da equipe |
+| POST | `/api/users` | Admin adiciona um corretor |
 
 ### Analytics
 | Método | Rota | Descrição |

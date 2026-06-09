@@ -55,6 +55,16 @@ export class LeadsController {
     return this.leads.findOne(user.id, id);
   }
 
+  @Get(':id/events')
+  events(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.leads.events(user.id, id);
+  }
+
+  @Get(':id/recommendations')
+  recommendations(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.leads.recommendations(user.id, id);
+  }
+
   @Patch(':id')
   update(
     @CurrentUser() user: AuthUser,

@@ -14,6 +14,9 @@ CREATE TYPE "LeadSource" AS ENUM ('WEBSITE', 'WHATSAPP', 'REFERRAL', 'SOCIAL', '
 CREATE TYPE "Priority" AS ENUM ('LOW', 'MEDIUM', 'HIGH');
 
 -- CreateEnum
+CREATE TYPE "LeadEventType" AS ENUM ('CREATED', 'STAGE_CHANGED', 'UPDATED', 'ACTIVITY_DONE');
+
+-- CreateEnum
 CREATE TYPE "ActivityType" AS ENUM ('CALL', 'EMAIL', 'MEETING', 'VISIT', 'TASK');
 
 -- CreateEnum
@@ -89,6 +92,18 @@ CREATE TABLE "leads" (
 );
 
 -- CreateTable
+CREATE TABLE "lead_events" (
+    "id" TEXT NOT NULL,
+    "type" "LeadEventType" NOT NULL,
+    "message" TEXT NOT NULL,
+    "leadId" TEXT NOT NULL,
+    "actorId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "lead_events_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "activities" (
     "id" TEXT NOT NULL,
     "type" "ActivityType" NOT NULL DEFAULT 'TASK',
@@ -135,6 +150,9 @@ CREATE INDEX "stages_pipelineId_position_idx" ON "stages"("pipelineId", "positio
 CREATE INDEX "leads_stageId_position_idx" ON "leads"("stageId", "position");
 
 -- CreateIndex
+CREATE INDEX "lead_events_leadId_createdAt_idx" ON "lead_events"("leadId", "createdAt");
+
+-- CreateIndex
 CREATE INDEX "activities_ownerId_done_dueAt_idx" ON "activities"("ownerId", "done", "dueAt");
 
 -- CreateIndex
@@ -157,6 +175,12 @@ ALTER TABLE "leads" ADD CONSTRAINT "leads_propertyId_fkey" FOREIGN KEY ("propert
 
 -- AddForeignKey
 ALTER TABLE "leads" ADD CONSTRAINT "leads_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lead_events" ADD CONSTRAINT "lead_events_leadId_fkey" FOREIGN KEY ("leadId") REFERENCES "leads"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lead_events" ADD CONSTRAINT "lead_events_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "activities" ADD CONSTRAINT "activities_leadId_fkey" FOREIGN KEY ("leadId") REFERENCES "leads"("id") ON DELETE CASCADE ON UPDATE CASCADE;

@@ -20,6 +20,7 @@ model User {
   leads      Lead[]
   pipelines  Pipeline[]
   activities Activity[]
+  leadEvents LeadEvent[]
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
@@ -109,11 +110,34 @@ model Lead {
   owner             User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   ownerId           String
   activities        Activity[]
+  events            LeadEvent[]
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
   @@index([stageId, position])
   @@map("leads")
+}
+
+enum LeadEventType {
+  CREATED
+  STAGE_CHANGED
+  UPDATED
+  ACTIVITY_DONE
+}
+
+/// Evento de histórico (audit log) de um negócio.
+model LeadEvent {
+  id        String        @id @default(uuid())
+  type      LeadEventType
+  message   String
+  lead      Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId    String
+  actor     User          @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  actorId   String
+  createdAt DateTime      @default(now())
+
+  @@index([leadId, createdAt])
+  @@map("lead_events")
 }
 
 enum ActivityType {

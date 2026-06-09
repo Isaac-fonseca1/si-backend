@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import { LeadEventType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PipelinesService } from '../pipelines/pipelines.service';
 import { CreateLeadDto, UpdateLeadDto, MoveLeadDto } from './dto/lead.dto';
@@ -15,6 +16,18 @@ export class LeadsService {
     private readonly prisma: PrismaService,
     private readonly pipelines: PipelinesService,
   ) {}
+
+  /** Registra um evento no histórico do negócio. */
+  private logEvent(
+    leadId: string,
+    actorId: string,
+    type: LeadEventType,
+    message: string,
+  ) {
+    return this.prisma.leadEvent.create({
+      data: { leadId, actorId, type, message },
+    });
+  }
 
   /** Acrescenta campos derivados de "rotting" (dias parado + flag). */
   private decorate<
@@ -77,6 +90,7 @@ export class LeadsService {
       },
       include: leadInclude,
     });
+    await this.logEvent(lead.id, ownerId, 'CREATED', 'Negócio criado');
     return this.decorate(lead);
   }
 
@@ -165,6 +179,7 @@ export class LeadsService {
       },
       include: leadInclude,
     });
+    await this.logEvent(lead.id, ownerId, 'UPDATED', 'Negócio atualizado');
     return this.decorate(lead);
   }
 
@@ -174,7 +189,7 @@ export class LeadsService {
     const toStageId = await this.resolveStageId(ownerId, dto.stageId);
     const toPos = dto.position;
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       // Fecha o buraco na etapa de origem.
       await tx.lead.updateMany({
         where: {
@@ -203,6 +218,16 @@ export class LeadsService {
       });
       return this.decorate(moved);
     });
+
+    if (toStageId !== lead.stageId) {
+      await this.logEvent(
+        id,
+        ownerId,
+        'STAGE_CHANGED',
+        `Moveu de "${lead.stage.name}" para "${result.stage.name}"`,
+      );
+    }
+    return result;
   }
 
   async remove(ownerId: string, id: string) {
@@ -263,5 +288,33 @@ export class LeadsService {
       weightedValue,
       byStage,
     };
+  }
+
+  /** Histórico (audit log) do negócio. */
+  async events(ownerId: string, leadId: string) {
+    await this.findOne(ownerId, leadId);
+    return this.prisma.leadEvent.findMany({
+      where: { leadId },
+      orderBy: { createdAt: 'desc' },
+      include: { actor: { select: { name: true } } },
+    });
+  }
+
+  /** Imóveis compatíveis com o orçamento do lead, ranqueados por proximidade. */
+  async recommendations(ownerId: string, leadId: string) {
+    const lead = await this.findOne(ownerId, leadId);
+    const budget = lead.budget ? Number(lead.budget) : null;
+    const properties = await this.prisma.property.findMany({
+      where: { active: true },
+    });
+
+    if (!budget) return properties.slice(0, 6);
+
+    return properties
+      .map((p) => ({ p, price: Number(p.price) }))
+      .filter((x) => x.price <= budget * 1.15) // até 15% acima do orçamento
+      .sort((a, b) => Math.abs(a.price - budget) - Math.abs(b.price - budget))
+      .slice(0, 6)
+      .map((x) => x.p);
   }
 }
