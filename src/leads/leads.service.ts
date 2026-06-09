@@ -29,6 +29,50 @@ export class LeadsService {
     });
   }
 
+  /** Dispara as automações ativas para um gatilho. */
+  private async runAutomations(
+    ownerId: string,
+    trigger: 'LEAD_CREATED' | 'STAGE_ENTERED',
+    leadId: string,
+    leadName: string,
+    stageId?: string,
+  ) {
+    const rules = await this.prisma.automationRule.findMany({
+      where: {
+        ownerId,
+        active: true,
+        trigger,
+        ...(trigger === 'STAGE_ENTERED' ? { stageId } : {}),
+      },
+    });
+    for (const rule of rules) {
+      if (rule.action === 'CREATE_TASK' && rule.taskTitle) {
+        await this.prisma.activity.create({
+          data: {
+            type: 'TASK',
+            title: rule.taskTitle,
+            dueAt:
+              rule.taskDueInDays != null
+                ? new Date(Date.now() + rule.taskDueInDays * 86_400_000)
+                : null,
+            leadId,
+            ownerId,
+          },
+        });
+      } else if (rule.action === 'NOTIFY') {
+        await this.prisma.notification.create({
+          data: {
+            type: 'AUTOMATION',
+            title: rule.name,
+            message:
+              rule.notifyMessage ?? `Automação disparada em "${leadName}"`,
+            userId: ownerId,
+          },
+        });
+      }
+    }
+  }
+
   /** Acrescenta campos derivados de "rotting" (dias parado + flag). */
   private decorate<
     T extends {
@@ -91,6 +135,7 @@ export class LeadsService {
       include: leadInclude,
     });
     await this.logEvent(lead.id, ownerId, 'CREATED', 'Negócio criado');
+    await this.runAutomations(ownerId, 'LEAD_CREATED', lead.id, lead.name);
     return this.decorate(lead);
   }
 
@@ -226,6 +271,28 @@ export class LeadsService {
         'STAGE_CHANGED',
         `Moveu de "${lead.stage.name}" para "${result.stage.name}"`,
       );
+      // Negócio ganho → notificação
+      if (
+        result.stage?.category === 'WON' &&
+        lead.stage.category !== 'WON'
+      ) {
+        await this.prisma.notification.create({
+          data: {
+            type: 'DEAL_WON',
+            title: 'Negócio ganho! 🎉',
+            message: `"${result.name}" avançou para ${result.stage.name}.`,
+            userId: ownerId,
+          },
+        });
+      }
+      // Automações por entrada de etapa
+      await this.runAutomations(
+        ownerId,
+        'STAGE_ENTERED',
+        id,
+        result.name,
+        toStageId,
+      );
     }
     return result;
   }
@@ -288,6 +355,68 @@ export class LeadsService {
       weightedValue,
       byStage,
     };
+  }
+
+  /** Importa leads em lote (CSV) na 1ª etapa do pipeline padrão. */
+  async importLeads(
+    ownerId: string,
+    rows: {
+      name: string;
+      email?: string;
+      phone?: string;
+      company?: string;
+      budget?: number;
+      source?: string;
+    }[],
+  ) {
+    const stageId = await this.resolveStageId(ownerId);
+    const validSources = [
+      'WEBSITE',
+      'WHATSAPP',
+      'REFERRAL',
+      'SOCIAL',
+      'PORTAL',
+      'OTHER',
+    ];
+    let position = await this.prisma.lead.count({ where: { ownerId, stageId } });
+    let created = 0;
+    let skipped = 0;
+
+    for (const r of rows) {
+      if (!r.name?.trim()) {
+        skipped++;
+        continue;
+      }
+      const source = validSources.includes((r.source ?? '').toUpperCase())
+        ? (r.source!.toUpperCase() as never)
+        : ('OTHER' as never);
+      await this.prisma.lead.create({
+        data: {
+          name: r.name.trim(),
+          email: r.email || null,
+          phone: r.phone || null,
+          company: r.company || null,
+          budget: r.budget ?? null,
+          source,
+          stageId,
+          position: position++,
+          ownerId,
+        },
+      });
+      created++;
+    }
+
+    if (created > 0) {
+      await this.prisma.notification.create({
+        data: {
+          type: 'SYSTEM',
+          title: 'Importação concluída',
+          message: `${created} lead(s) importado(s)${skipped ? `, ${skipped} ignorado(s)` : ''}.`,
+          userId: ownerId,
+        },
+      });
+    }
+    return { created, skipped };
   }
 
   /** Histórico (audit log) do negócio. */

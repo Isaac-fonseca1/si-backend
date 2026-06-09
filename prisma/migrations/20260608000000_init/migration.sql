@@ -25,6 +25,15 @@ CREATE TYPE "PropertyType" AS ENUM ('APARTMENT', 'HOUSE', 'LAND', 'COMMERCIAL');
 -- CreateEnum
 CREATE TYPE "PropertyPurpose" AS ENUM ('SALE', 'RENT');
 
+-- CreateEnum
+CREATE TYPE "NotificationType" AS ENUM ('DEAL_WON', 'AUTOMATION', 'TASK', 'SYSTEM');
+
+-- CreateEnum
+CREATE TYPE "AutomationTrigger" AS ENUM ('LEAD_CREATED', 'STAGE_ENTERED');
+
+-- CreateEnum
+CREATE TYPE "AutomationAction" AS ENUM ('CREATE_TASK', 'NOTIFY');
+
 -- CreateTable
 CREATE TABLE "users" (
     "id" TEXT NOT NULL,
@@ -121,6 +130,38 @@ CREATE TABLE "activities" (
 );
 
 -- CreateTable
+CREATE TABLE "notifications" (
+    "id" TEXT NOT NULL,
+    "type" "NotificationType" NOT NULL DEFAULT 'SYSTEM',
+    "title" TEXT NOT NULL,
+    "message" TEXT,
+    "link" TEXT,
+    "read" BOOLEAN NOT NULL DEFAULT false,
+    "userId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "notifications_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "automation_rules" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "trigger" "AutomationTrigger" NOT NULL,
+    "stageId" TEXT,
+    "action" "AutomationAction" NOT NULL,
+    "taskTitle" TEXT,
+    "taskDueInDays" INTEGER,
+    "notifyMessage" TEXT,
+    "active" BOOLEAN NOT NULL DEFAULT true,
+    "ownerId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "automation_rules_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "properties" (
     "id" TEXT NOT NULL,
     "title" TEXT NOT NULL,
@@ -159,6 +200,9 @@ CREATE INDEX "activities_ownerId_done_dueAt_idx" ON "activities"("ownerId", "don
 CREATE INDEX "activities_leadId_idx" ON "activities"("leadId");
 
 -- CreateIndex
+CREATE INDEX "notifications_userId_read_idx" ON "notifications"("userId", "read");
+
+-- CreateIndex
 CREATE INDEX "properties_type_purpose_city_idx" ON "properties"("type", "purpose", "city");
 
 -- AddForeignKey
@@ -187,4 +231,10 @@ ALTER TABLE "activities" ADD CONSTRAINT "activities_leadId_fkey" FOREIGN KEY ("l
 
 -- AddForeignKey
 ALTER TABLE "activities" ADD CONSTRAINT "activities_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "automation_rules" ADD CONSTRAINT "automation_rules_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

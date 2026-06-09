@@ -122,6 +122,26 @@ async function main() {
     });
   }
   console.log(`✓ ${activities.length} atividades criadas`);
+
+  // ── Notificações ────────────────────────────────────────────────
+  await prisma.notification.createMany({
+    data: [
+      { type: 'DEAL_WON', title: 'Negócio ganho! 🎉', message: '"Henrique Dias" foi marcado como ganho.', userId: user.id },
+      { type: 'TASK', title: 'Tarefa atrasada', message: 'Ligar para fechar a proposta (Gabriela) está atrasada.', userId: user.id },
+      { type: 'SYSTEM', title: 'Bem-vindo ao SI CRM', message: 'Explore o dashboard e o funil de vendas.', userId: user.id, read: true },
+    ],
+  });
+  console.log('✓ 3 notificações criadas');
+
+  // ── Automações ──────────────────────────────────────────────────
+  await prisma.automationRule.createMany({
+    data: [
+      { name: 'Tarefa ao qualificar', trigger: 'STAGE_ENTERED', stageId: stageByName['Qualificado'], action: 'CREATE_TASK', taskTitle: 'Enviar proposta comercial', taskDueInDays: 2, ownerId: user.id },
+      { name: 'Avisar nova negociação', trigger: 'STAGE_ENTERED', stageId: stageByName['Negociação'], action: 'NOTIFY', notifyMessage: 'Um lead entrou em negociação!', ownerId: user.id },
+    ],
+  });
+  console.log('✓ 2 automações criadas');
+
   console.log('\n🌱 Seed concluído. Login: demo@si.com / 123456');
 }
 

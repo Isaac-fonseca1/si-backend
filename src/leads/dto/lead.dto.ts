@@ -10,6 +10,7 @@ import {
   MaxLength,
   Min,
   ArrayMaxSize,
+  ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { LeadSource, Priority } from '@prisma/client';
@@ -75,6 +76,41 @@ export class UpdateLeadDto extends CreateLeadDto {
   @IsOptional()
   @IsString()
   declare name: string;
+}
+
+/** Uma linha do CSV importado. */
+export class ImportLeadRowDto {
+  @IsString()
+  @MaxLength(120)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  company?: string;
+
+  @IsOptional()
+  @IsNumber()
+  budget?: number;
+
+  @IsOptional()
+  @IsString()
+  source?: string;
+}
+
+export class ImportLeadsDto {
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => ImportLeadRowDto)
+  rows: ImportLeadRowDto[];
 }
 
 /** Move um lead entre etapas do Kanban e o reordena. */

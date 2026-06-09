@@ -17,12 +17,14 @@ model User {
   email      String     @unique
   password   String // bcrypt hash — nunca exposto na API
   role       Role       @default(AGENT)
-  leads      Lead[]
-  pipelines  Pipeline[]
-  activities Activity[]
-  leadEvents LeadEvent[]
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+  leads         Lead[]
+  pipelines     Pipeline[]
+  activities    Activity[]
+  leadEvents    LeadEvent[]
+  notifications Notification[]
+  automations   AutomationRule[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   @@map("users")
 }
@@ -179,6 +181,58 @@ enum PropertyType {
 enum PropertyPurpose {
   SALE
   RENT
+}
+
+enum NotificationType {
+  DEAL_WON
+  AUTOMATION
+  TASK
+  SYSTEM
+}
+
+/// Notificação para o usuário (sino).
+model Notification {
+  id        String           @id @default(uuid())
+  type      NotificationType @default(SYSTEM)
+  title     String
+  message   String?
+  link      String?
+  read      Boolean          @default(false)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime         @default(now())
+
+  @@index([userId, read])
+  @@map("notifications")
+}
+
+enum AutomationTrigger {
+  LEAD_CREATED
+  STAGE_ENTERED
+}
+
+enum AutomationAction {
+  CREATE_TASK
+  NOTIFY
+}
+
+/// Regra de automação: quando <trigger>, executa <action>.
+model AutomationRule {
+  id            String            @id @default(uuid())
+  name          String
+  trigger       AutomationTrigger
+  stageId       String? // etapa alvo (para STAGE_ENTERED)
+  action        AutomationAction
+  taskTitle     String? // config CREATE_TASK
+  taskDueInDays Int? // config CREATE_TASK
+  notifyMessage String? // config NOTIFY
+  active        Boolean           @default(true)
+  owner         User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId       String
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@map("automation_rules")
 }
 
 /// Imóvel do portfólio. Alvo dos filtros de busca.

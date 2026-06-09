@@ -130,6 +130,7 @@ Todas as rotas (exceto auth) exigem o header `Authorization: Bearer <token>`.
 | GET | `/api/leads/board?pipelineId=` | Leads agrupados por etapa (Kanban) |
 | GET | `/api/leads/stats?pipelineId=` | Métricas do funil (por categoria de etapa) |
 | POST | `/api/leads` | Cria lead (em uma etapa) |
+| POST | `/api/leads/import` | Importa leads em lote (CSV) |
 | PATCH | `/api/leads/:id` | Atualiza lead |
 | PATCH | `/api/leads/:id/move` | Move entre etapas (`stageId`, `position`) |
 | DELETE | `/api/leads/:id` | Remove lead |
@@ -141,6 +142,22 @@ Todas as rotas (exceto auth) exigem o header `Authorization: Bearer <token>`.
 |---|---|---|
 | GET | `/api/users` | Lista os membros da equipe |
 | POST | `/api/users` | Admin adiciona um corretor |
+
+### Notifications
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/notifications` | Lista (sino) |
+| GET | `/api/notifications/unread-count` | Contador de não lidas |
+| PATCH | `/api/notifications/:id/read` | Marca como lida |
+| PATCH | `/api/notifications/read-all` | Marca todas como lidas |
+
+### Automations
+| Método | Rota | Descrição |
+|---|---|---|
+| GET/POST | `/api/automations` | Lista / cria regra (gatilho → ação) |
+| PATCH/DELETE | `/api/automations/:id` | Edita / exclui |
+
+> Engine executa as regras no `create`/`move` dos leads (criar tarefa ou notificar).
 
 ### Analytics
 | Método | Rota | Descrição |

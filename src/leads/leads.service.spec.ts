@@ -26,6 +26,7 @@ describe('LeadsService', () => {
     stage: { findFirst: jest.Mock };
     activity: { groupBy: jest.Mock };
     leadEvent: { create: jest.Mock };
+    automationRule: { findMany: jest.Mock };
   };
   let pipelines: { getOne: jest.Mock };
 
@@ -41,6 +42,7 @@ describe('LeadsService', () => {
       stage: { findFirst: jest.fn() },
       activity: { groupBy: jest.fn().mockResolvedValue([]) },
       leadEvent: { create: jest.fn().mockResolvedValue({}) },
+      automationRule: { findMany: jest.fn().mockResolvedValue([]) },
     };
     pipelines = { getOne: jest.fn().mockResolvedValue(PIPELINE) };
 

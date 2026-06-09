@@ -8,6 +8,8 @@ import { PipelinesModule } from './pipelines/pipelines.module';
 import { LeadsModule } from './leads/leads.module';
 import { ActivitiesModule } from './activities/activities.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { AutomationsModule } from './automations/automations.module';
 import { PropertiesModule } from './properties/properties.module';
 import { ChatModule } from './chat/chat.module';
 
@@ -21,6 +23,8 @@ import { ChatModule } from './chat/chat.module';
     LeadsModule,
     ActivitiesModule,
     AnalyticsModule,
+    NotificationsModule,
+    AutomationsModule,
     PropertiesModule,
     ChatModule,
   ],

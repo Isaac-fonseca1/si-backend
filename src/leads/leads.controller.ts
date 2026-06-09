@@ -13,7 +13,12 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/current-user.decorator';
 import { LeadsService } from './leads.service';
-import { CreateLeadDto, UpdateLeadDto, MoveLeadDto } from './dto/lead.dto';
+import {
+  CreateLeadDto,
+  UpdateLeadDto,
+  MoveLeadDto,
+  ImportLeadsDto,
+} from './dto/lead.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('leads')
@@ -23,6 +28,11 @@ export class LeadsController {
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateLeadDto) {
     return this.leads.create(user.id, dto);
+  }
+
+  @Post('import')
+  import(@CurrentUser() user: AuthUser, @Body() dto: ImportLeadsDto) {
+    return this.leads.importLeads(user.id, dto.rows);
   }
 
   @Get()
