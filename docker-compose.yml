@@ -6,21 +6,24 @@
 #   ├── backend/      (este repositório — rode o compose a partir daqui)
 #   ├── frontend/
 #   └── ai-service/
+#
+# Antes de subir: `cp .env.example .env` e preencha. NENHUMA credencial tem
+# valor padrão aqui — a sintaxe ${VAR:?msg} faz o compose falhar se faltar.
 
 services:
   db:
     image: postgres:16-alpine
     container_name: si-db
     environment:
-      POSTGRES_USER: si
-      POSTGRES_PASSWORD: si_password
-      POSTGRES_DB: si_imoveis
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
     ports:
       - "5432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U si -d si_imoveis"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -32,9 +35,9 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://si:si_password@db:5432/si_imoveis?schema=public
-      JWT_SECRET: ${JWT_SECRET:-dev-super-secret-change-me}
-      JWT_EXPIRES_IN: 7d
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       PORT: 3001
       AI_SERVICE_URL: http://ai-service:8000
       FRONTEND_URL: http://localhost:3000

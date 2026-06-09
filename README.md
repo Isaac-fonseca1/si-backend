@@ -48,7 +48,8 @@ npm install
 
 # 2. Configure as variáveis de ambiente
 cp .env.example .env
-#   ajuste DATABASE_URL para o seu PostgreSQL
+#   ajuste DATABASE_URL e defina JWT_SECRET (obrigatório, sem fallback)
+#   gere um segredo:  openssl rand -hex 32
 
 # 3. Aplique o schema no banco e gere o client
 npx prisma migrate deploy   # ou: npx prisma migrate dev
@@ -69,14 +70,50 @@ A API sobe em **http://localhost:3001/api**.
 
 ## 🔐 Variáveis de ambiente
 
-| Variável | Descrição | Exemplo |
+Copie `.env.example` para `.env` e preencha. **Nenhuma credencial tem valor
+padrão** no código ou no `docker-compose` — variáveis obrigatórias ausentes
+fazem a aplicação **falhar no boot** (decisão de segurança, *fail fast*).
+
+| Variável | Obrigatória | Descrição | Exemplo |
+|---|:---:|---|---|
+| `JWT_SECRET` | ✅ | Segredo p/ assinar JWT (`getOrThrow`, sem fallback). Gere com `openssl rand -hex 32` | `9f2c…` |
+| `DATABASE_URL` | ✅ | Conexão PostgreSQL (dev local) | `postgresql://si:senha@localhost:5432/si_imoveis?schema=public` |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | ✅¹ | Credenciais do Postgres usadas pelo docker-compose | `si` / `senha` / `si_imoveis` |
+| `JWT_EXPIRES_IN` | — | Validade do token (padrão `7d`) | `7d` |
+| `PORT` | — | Porta da API (padrão `3001`) | `3001` |
+| `AI_SERVICE_URL` | — | URL do microsserviço de IA | `http://localhost:8000` |
+| `FRONTEND_URL` | — | Origem liberada no CORS | `http://localhost:3000` |
+| `GROQ_API_KEY` | — | Chave da Groq (vazio = fallback heurístico) | _(vazio)_ |
+
+¹ Só no fluxo Docker Compose.
+
+---
+
+## 🔒 Segurança
+
+- **Senhas** sempre com **hash bcrypt** (10 rounds); nunca trafegam nem são
+  retornadas pela API (`select` exclui o campo).
+- **Autenticação JWT** (Passport): rotas protegidas por `JwtAuthGuard`; o token
+  carrega `sub` (id) e `email`, validado contra o banco a cada request.
+- **Sem credenciais hardcoded**: `JWT_SECRET` e as credenciais do banco vêm
+  exclusivamente do ambiente; o backend usa `ConfigService.getOrThrow` e o
+  compose usa `${VAR:?}` — **nada de valores padrão de credencial**.
+- **Validação de entrada** global (`ValidationPipe` com `whitelist` +
+  `forbidNonWhitelisted`) em todos os DTOs.
+- **Escopo por usuário**: cada query de leads/pipelines/atividades é filtrada
+  pelo `ownerId` do token — um usuário não acessa dados de outro.
+- `.env` fora do versionamento (apenas `.env.example` é commitado).
+
+### 👤 Login de demonstração (vem do seed)
+
+O `npm run db:seed` cria um usuário administrador para testar o sistema:
+
+| E-mail | Senha | Papel |
 |---|---|---|
-| `DATABASE_URL` | String de conexão do PostgreSQL | `postgresql://si:si_password@localhost:5432/si_imoveis?schema=public` |
-| `JWT_SECRET` | Segredo para assinar os tokens JWT | `troque-por-um-segredo-forte` |
-| `JWT_EXPIRES_IN` | Validade do token | `7d` |
-| `PORT` | Porta da API | `3001` |
-| `AI_SERVICE_URL` | URL do microsserviço de IA | `http://localhost:8000` |
-| `FRONTEND_URL` | Origem liberada no CORS | `http://localhost:3000` |
+| `demo@si.com` | `123456` | ADMIN |
+
+> Estas credenciais existem **apenas no seed de demonstração** — não há dica de
+> login na interface nem credenciais embutidas no código da aplicação.
 
 ---
 
@@ -222,17 +259,21 @@ si-case/
 └── ai-service/
 ```
 
-Na raiz, use o `docker-compose.yml` (incluído neste repositório) e rode:
+A partir de `backend/`, **crie o `.env`** (obrigatório — sem ele o compose falha
+de propósito) e suba a stack:
 
 ```bash
-cp .env.example .env     # opcional: defina GROQ_API_KEY para IA generativa
+cp .env.example .env
+#   defina JWT_SECRET (ex.: openssl rand -hex 32) e POSTGRES_PASSWORD
+#   GROQ_API_KEY é opcional (vazio = IA em modo fallback heurístico)
 docker compose up --build
 ```
 
-Serviços expostos: frontend **:3000**, backend **:3001**, IA **:8000**,
-PostgreSQL **:5432**. O backend aplica as migrations e o seed automaticamente.
+Serviços expostos: frontend **:3000**, backend **:3001** (docs em **/api/docs**),
+IA **:8000**, PostgreSQL **:5432**. O backend aplica as migrations e o seed
+automaticamente.
 
-**Login de demonstração:** `demo@si.com` / `123456`
+**Login de demonstração (criado pelo seed):** `demo@si.com` / `123456`
 
 ---
 

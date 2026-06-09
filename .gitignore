@@ -8,7 +8,6 @@ node_modules
 # Variáveis de ambiente (mantém apenas os *.example)
 .env
 !.env.example
-!.env.docker.example
 
 # Prisma client gerado
 /generated/prisma

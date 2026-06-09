@@ -13,7 +13,8 @@ import { JwtStrategy } from './jwt.strategy';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET') ?? 'dev-super-secret',
+        // Sem fallback: JWT_SECRET é obrigatório no ambiente.
+        secret: config.getOrThrow<string>('JWT_SECRET'),
         signOptions: {
           // '7d', '12h', etc. — formato aceito pelo pacote `ms`
           expiresIn: (config.get<string>('JWT_EXPIRES_IN') ?? '7d') as any,
