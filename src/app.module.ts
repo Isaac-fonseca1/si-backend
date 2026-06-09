@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { PipelinesModule } from './pipelines/pipelines.module';
 import { LeadsModule } from './leads/leads.module';
 import { ActivitiesModule } from './activities/activities.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { PropertiesModule } from './properties/properties.module';
 import { ChatModule } from './chat/chat.module';
 
@@ -17,6 +18,7 @@ import { ChatModule } from './chat/chat.module';
     PipelinesModule,
     LeadsModule,
     ActivitiesModule,
+    AnalyticsModule,
     PropertiesModule,
     ChatModule,
   ],

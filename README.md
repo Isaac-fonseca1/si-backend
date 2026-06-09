@@ -134,6 +134,11 @@ Todas as rotas (exceto auth) exigem o header `Authorization: Bearer <token>`.
 | PATCH | `/api/leads/:id/move` | Move entre etapas (`stageId`, `position`) |
 | DELETE | `/api/leads/:id` | Remove lead |
 
+### Analytics
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/analytics` | KPIs + funil + leads por origem + timeline mensal (dashboard) |
+
 ### Activities (Atividades & Tarefas)
 | Método | Rota | Descrição |
 |---|---|---|
