@@ -101,6 +101,11 @@ Enums: `StageCategory` (OPEN/WON/LOST), `Priority` (LOW/MEDIUM/HIGH),
 
 ---
 
+## 📖 Documentação (Swagger)
+
+A API é documentada com **OpenAPI/Swagger** em **http://localhost:3001/api/docs**
+(rotas agrupadas por tag, schemas dos DTOs e botão *Authorize* para o Bearer token).
+
 ## 🌐 Endpoints principais
 
 Todas as rotas (exceto auth) exigem o header `Authorization: Bearer <token>`.

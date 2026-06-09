@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/current-user.decorator';
@@ -20,6 +21,8 @@ import {
   ImportLeadsDto,
 } from './dto/lead.dto';
 
+@ApiTags('Leads')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('leads')
 export class LeadsController {

@@ -8,6 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/current-user.decorator';
@@ -15,6 +16,8 @@ import { AutomationsService } from './automations.service';
 import { CreateAutomationDto, UpdateAutomationDto } from './dto/automation.dto';
 
 @UseGuards(JwtAuthGuard)
+@ApiTags('Automações')
+@ApiBearerAuth()
 @Controller('automations')
 export class AutomationsController {
   constructor(private readonly automations: AutomationsService) {}

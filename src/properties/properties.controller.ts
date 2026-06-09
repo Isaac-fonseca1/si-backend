@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PropertiesService } from './properties.service';
 import {
@@ -18,6 +19,8 @@ import {
 } from './dto/property.dto';
 
 @UseGuards(JwtAuthGuard)
+@ApiTags('Imóveis')
+@ApiBearerAuth()
 @Controller('properties')
 export class PropertiesController {
   constructor(private readonly properties: PropertiesService) {}
